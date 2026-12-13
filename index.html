@@ -1,0 +1,2238 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChatsApp — Zero-SIM Offline Mesh Messaging</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            wa: {
+              teal: '#00a884',
+              tealDark: '#008069',
+              bgDark: '#111b21',
+              panelDark: '#202c33',
+              railDark: '#182229',
+              chatDark: '#0b141a',
+              bubbleOutDark: '#005c4b',
+              bubbleInDark: '#202c33',
+              bgLight: '#f0f2f5',
+              panelLight: '#ffffff',
+              railLight: '#f0f2f5',
+              chatLight: '#efeae2',
+              bubbleOutLight: '#d9fdd3',
+              bubbleInLight: '#ffffff',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(134, 150, 160, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(134, 150, 160, 0.5); }
+
+    .chat-wallpaper-dark {
+      background-color: #0b141a;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+                        radial-gradient(rgba(0, 168, 132, 0.05) 1px, #0b141a 1px);
+      background-size: 30px 30px;
+      background-position: 0 0, 15px 15px;
+    }
+    .chat-wallpaper-light {
+      background-color: #efeae2;
+      background-image: radial-gradient(rgba(17, 27, 33, 0.05) 1px, transparent 1px),
+                        radial-gradient(rgba(0, 128, 105, 0.05) 1px, #efeae2 1px);
+      background-size: 30px 30px;
+      background-position: 0 0, 15px 15px;
+    }
+
+    .bubble-out::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: -7px;
+      width: 0;
+      height: 0;
+      border-top: 10px solid var(--bubble-out-color);
+      border-right: 8px solid transparent;
+    }
+    .bubble-in::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -7px;
+      width: 0;
+      height: 0;
+      border-top: 10px solid var(--bubble-in-color);
+      border-left: 8px solid transparent;
+    }
+
+    .dark { --bubble-out-color: #005c4b; --bubble-in-color: #202c33; }
+    html:not(.dark) { --bubble-out-color: #d9fdd3; --bubble-in-color: #ffffff; }
+
+    @keyframes radarPing {
+      0% { transform: scale(0.8); opacity: 0.75; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .animate-radar {
+      animation: radarPing 2.2s infinite ease-out;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased overflow-hidden select-none bg-wa-bgLight dark:bg-wa-bgDark text-slate-900 dark:text-[#e9edef] transition-colors duration-200">
+
+  <!-- =================================================================== -->
+  <!-- ZERO-SIM / NO-PHONE-NUMBER FIRST-LAUNCH REGISTRATION OVERLAY        -->
+  <!-- =================================================================== -->
+  <div id="onboardingOverlay" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-wa-panelDark border border-slate-200 dark:border-slate-700/80 rounded-3xl shadow-2xl max-w-lg w-full p-6 sm:p-8 space-y-6 my-auto">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-wa-teal flex items-center justify-center text-white font-bold shadow-lg shadow-wa-teal/30">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold tracking-tight">ChatsApp Mesh</h1>
+            <p class="text-xs text-wa-teal font-medium">No Internet • No SIM Card • No Phone Number</p>
+          </div>
+        </div>
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30">
+          OFFLINE-READY
+        </span>
+      </div>
+
+      <div class="p-4 rounded-2xl bg-slate-100 dark:bg-wa-bgDark border border-slate-200 dark:border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Your Local Cryptographic Peer ID</span>
+          <button onclick="regenerateOnboardingKey()" class="text-xs text-wa-teal hover:underline font-medium cursor-pointer">↻ Regenerate Key</button>
+        </div>
+        <div class="flex items-center justify-between gap-2 bg-white dark:bg-wa-panelDark px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700/70">
+          <span id="onboardPeerId" class="font-mono text-sm font-bold text-wa-teal tracking-wider">NODE-8F4A-92C1</span>
+          <span class="text-[10px] px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-mono">ED25519-LOCAL</span>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-[#8696a0] leading-relaxed">
+          Your identity is generated mathematically on this device. Zero SIM card, SMS OTP, email, or central server account is ever required.
+        </p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Choose Display Handle</label>
+          <input id="onboardNameInput" type="text" placeholder="e.g., Tariq, Nadia, Field Unit 4..." class="w-full px-4 py-3 rounded-xl bg-slate-100 dark:bg-wa-bgDark border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-wa-teal" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Select Node Badge Color</label>
+          <div id="onboardColorPicker" class="flex items-center gap-2.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-2 space-y-2.5">
+        <button onclick="completeZeroSimOnboarding()" class="w-full py-3.5 rounded-xl bg-wa-teal hover:bg-wa-tealDark text-white font-semibold text-sm shadow-lg shadow-wa-teal/25 transition cursor-pointer flex items-center justify-center gap-2">
+          <span>Activate Offline Node & Enter ChatsApp</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        </button>
+        <div class="text-center">
+          <button onclick="triggerImportIdentityFile()" class="text-xs text-slate-500 dark:text-[#8696a0] hover:text-wa-teal underline cursor-pointer">
+            Already have a local Identity Key JSON? Import backup
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden File Input for Identity / Vault Restore -->
+  <input id="importFileInput" type="file" accept=".json" class="hidden" onchange="handleImportJsonFile(event)" />
+
+  <!-- =================================================================== -->
+  <!-- MAIN 3-COLUMN APP SHELL (Chat Window | Middle List | Right Nav Rail) -->
+  <!-- =================================================================== -->
+  <div id="app" class="flex h-screen w-screen overflow-hidden relative">
+
+    <!-- =================================================================== -->
+    <!-- 1. LEFT / CENTER COLUMN: ACTIVE OFFLINE CHAT CANVAS                 -->
+    <!-- =================================================================== -->
+    <main id="chatWindowColumn" class="flex-1 flex flex-col h-full min-w-0 relative transition-all duration-200">
+
+      <!-- Mesh Radio Transport Status Banner -->
+      <div id="meshStatusBanner" class="px-4 py-1.5 text-xs font-medium flex items-center justify-between gap-2 z-20 transition-all">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="meshBannerIcon" class="shrink-0"></span>
+          <span id="meshBannerText" class="truncate"></span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="meshBannerQuickBtn" onclick="cycleTransportMode()" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-black/15 dark:bg-white/15 hover:bg-black/25 dark:hover:bg-white/25 transition cursor-pointer">
+            Switch Radio
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Chat Header -->
+      <header id="chatHeader" class="h-16 px-4 bg-wa-panelLight dark:bg-wa-panelDark border-b border-slate-200 dark:border-slate-800/80 flex items-center justify-between shrink-0 z-10">
+        <div class="flex items-center gap-3 min-w-0">
+          <!-- Mobile Drawer Button -->
+          <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 -ml-2 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300" title="Open Chats & Mesh">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+
+          <!-- Peer Avatar -->
+          <div class="relative shrink-0 cursor-pointer" onclick="openPeerDetailsModal()">
+            <div id="activeChatAvatar" class="w-10 h-10 rounded-full flex items-center justify-center font-semibold text-white text-sm shadow-sm"></div>
+            <span id="activeChatPresenceDot" class="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-wa-panelDark bg-emerald-500"></span>
+          </div>
+
+          <!-- Peer Name, Peer ID & Hop Status -->
+          <div class="min-w-0 cursor-pointer" onclick="openPeerDetailsModal()">
+            <div class="flex items-center gap-2">
+              <h2 id="activeChatName" class="font-semibold text-[15px] truncate">Loading...</h2>
+              <span id="activeChatHopBadge" class="text-[10px] px-1.5 py-0.5 rounded font-mono bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">0-HOP DIRECT</span>
+            </div>
+            <p id="activeChatSubtitle" class="text-xs text-slate-500 dark:text-[#8696a0] truncate font-mono">NODE-XXXX • No SIM</p>
+          </div>
+        </div>
+
+        <!-- Header Right Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- Transport Mode Pill Switcher -->
+          <button id="transportToggleBtn" onclick="cycleTransportMode()" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all shadow-sm cursor-pointer" title="Switch Offline Mesh / Air-Gapped Outbox / Relay Bridge">
+            <span id="transportDot" class="w-2.5 h-2.5 rounded-full"></span>
+            <span id="transportLabel" class="hidden sm:inline">Offline Mesh</span>
+            <span id="transportLabelShort" class="sm:hidden">Mesh</span>
+          </button>
+
+          <!-- In-Chat Search -->
+          <button onclick="toggleInChatSearch()" class="p-2 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-slate-600 dark:text-[#aebac1] transition" title="Search in chat">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          </button>
+
+          <!-- Walkie-Talkie / Local P2P Audio Call -->
+          <button onclick="triggerMeshWalkieModal()" class="hidden sm:flex p-2 rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-700/60 text-slate-600 dark:text-[#aebac1] transition" title="Offline Push-to-Talk Radio Call">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- In-Chat Search Bar (Collapsible) -->
+      <div id="inChatSearchBar" class="hidden px-4 py-2 bg-wa-panelLight dark:bg-wa-panelDark border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 z-10">
+        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input id="inChatSearchInput" type="text" placeholder="Search offline messages in this thread..." oninput="renderMessages()" class="flex-1 bg-transparent text-sm focus:outline-none placeholder-slate-400 dark:placeholder-slate-500" />
+        <button onclick="clearInChatSearch()" class="text-xs text-slate-400 hover:text-slate-200 px-2 py-1 rounded cursor-pointer">Close</button>
+      </div>
+
+      <!-- Messages Viewport -->
+      <div id="messagesContainer" class="flex-1 overflow-y-auto px-4 sm:px-8 py-4 space-y-2.5 chat-wallpaper-light dark:chat-wallpaper-dark select-text relative">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Reply-To Quote Preview Bar -->
+      <div id="replyPreviewBar" class="hidden px-4 py-2 bg-wa-panelLight dark:bg-wa-panelDark border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 z-20">
+        <div class="flex-1 min-w-0 border-l-4 border-wa-teal pl-3 py-0.5 bg-slate-100 dark:bg-wa-bgDark rounded-r-lg">
+          <div id="replyPreviewAuthor" class="text-[11px] font-semibold text-wa-teal truncate">Replying to...</div>
+          <div id="replyPreviewText" class="text-xs text-slate-500 dark:text-[#8696a0] truncate">Message snippet</div>
+        </div>
+        <button onclick="clearReplyQuote()" class="p-1.5 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 cursor-pointer" title="Cancel Reply">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Attachment Menu Popover -->
+      <div id="attachmentPopover" class="hidden absolute bottom-20 left-4 sm:left-14 bg-wa-panelLight dark:bg-wa-panelDark border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-xl p-2 z-30 w-56 space-y-1">
+        <button onclick="sendSimulatedAttachment('image')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700/60 text-sm transition text-left cursor-pointer">
+          <span class="w-8 h-8 rounded-full bg-purple-500/15 text-purple-500 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          </span>
+          <div>
+            <div class="text-xs font-semibold">Compressed Photo</div>
+            <div class="text-[10px] text-slate-400">Low-bandwidth mesh packet</div>
+          </div>
+        </button>
+        <button onclick="sendSimulatedAttachment('document')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700/60 text-sm transition text-left cursor-pointer">
+          <span class="w-8 h-8 rounded-full bg-indigo-500/15 text-indigo-500 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          </span>
+          <div>
+            <div class="text-xs font-semibold">Offline Map / PDF</div>
+            <div class="text-[10px] text-slate-400">Chunked P2P transfer</div>
+          </div>
+        </button>
+        <button onclick="sendSimulatedAttachment('location')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700/60 text-sm transition text-left cursor-pointer">
+          <span class="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </span>
+          <div>
+            <div class="text-xs font-semibold">Offline GPS Beacon</div>
+            <div class="text-[10px] text-slate-400">No cell tower needed</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Emoji Picker Popover -->
+      <div id="emojiPopover" class="hidden absolute bottom-20 left-4 bg-wa-panelLight dark:bg-wa-panelDark border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-xl p-3 z-30 w-72">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Quick Emojis</div>
+        <div id="emojiGrid" class="grid grid-cols-7 gap-1 text-xl"></div>
+      </div>
+
+      <!-- Composer Footer -->
+      <footer class="px-3 sm:px-4 py-2.5 bg-wa-panelLight dark:bg-wa-panelDark border-t border-slate-200 dark:border-slate-800/80 flex items-center gap-2 shrink-0 z-10">
+        <button id="emojiBtn" onclick="toggleEmojiPicker()" class="p-2.5 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-500 dark:text-[#8696a0] transition shrink-0 cursor-pointer" title="Emoji">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </button>
+
+        <button id="attachBtn" onclick="toggleAttachmentMenu()" class="p-2.5 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-500 dark:text-[#8696a0] transition shrink-0 cursor-pointer" title="Attach offline packet">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+        </button>
+
+        <div id="composerInputWrapper" class="flex-1 flex items-center bg-white dark:bg-[#2a3942] rounded-xl px-3.5 py-2 border border-slate-200 dark:border-transparent focus-within:ring-1 focus-within:ring-wa-teal">
+          <input id="messageInput" type="text" placeholder="Message over offline mesh (no internet needed)..." autocomplete="off"
+                 oninput="handleDraftInput(this.value)"
+                 onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendTextMessage(); }"
+                 class="w-full bg-transparent text-sm focus:outline-none placeholder-slate-400 dark:placeholder-[#8696a0]" />
+        </div>
+
+        <!-- Voice Recording Active Bar -->
+        <div id="voiceRecordingWrapper" class="hidden flex-1 flex items-center justify-between bg-rose-500/10 border border-rose-500/30 rounded-xl px-4 py-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+            <span class="text-xs font-semibold text-rose-500">Recording Offline Voice Packet...</span>
+            <span id="voiceTimer" class="text-xs font-mono text-slate-500 dark:text-slate-300">0:00</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="cancelVoiceRecording()" class="text-xs text-slate-500 hover:text-rose-500 px-2 py-1 rounded cursor-pointer">Cancel</button>
+            <button onclick="finishVoiceRecording()" class="text-xs font-semibold bg-wa-teal text-white px-3 py-1 rounded-lg hover:bg-wa-tealDark transition cursor-pointer">Send</button>
+          </div>
+        </div>
+
+        <button id="sendOrMicBtn" onclick="handleSendOrMicClick()" class="p-2.5 rounded-full bg-wa-teal hover:bg-wa-tealDark text-white shadow-sm transition shrink-0 cursor-pointer" title="Send or Record Voice">
+          <svg id="micIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+          <svg id="sendIcon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+        </button>
+      </footer>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- 2. MIDDLE COLUMN: CONVERSATION LIST & DYNAMIC PANEL VIEWS           -->
+    <!-- =================================================================== -->
+    <aside id="middlePanelColumn" class="fixed inset-y-0 right-16 z-30 w-80 sm:w-96 lg:static lg:z-auto bg-wa-panelLight dark:bg-wa-bgDark border-l border-slate-200 dark:border-slate-800/80 flex flex-col h-full shrink-0 transform translate-x-full lg:translate-x-0 transition-transform duration-200 shadow-2xl lg:shadow-none">
+
+      <!-- VIEW 1: CHATS -->
+      <div id="panelView-chats" class="flex flex-col h-full">
+        <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 shrink-0">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-wa-teal"></span>
+              <h1 class="text-lg font-bold tracking-tight">ChatsApp</h1>
+            </div>
+            <p class="text-[10px] font-mono text-slate-400" id="headerMyNodeId">NODE-XXXX • ZERO-SIM</p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button onclick="switchNavTab('mesh')" class="p-2 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-wa-teal transition cursor-pointer" title="Discover & Pair Nearby Zero-SIM Peers">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+            </button>
+            <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-600 dark:text-[#aebac1] cursor-pointer" title="Close Drawer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Pills -->
+        <div class="p-3 space-y-2.5 border-b border-slate-200/70 dark:border-slate-800/60 shrink-0">
+          <div class="flex items-center gap-2.5 bg-slate-100 dark:bg-wa-panelDark px-3 py-2 rounded-xl">
+            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input id="chatSearchInput" type="text" placeholder="Search peer name, NODE-ID, or message" oninput="renderChatList()" class="w-full bg-transparent text-xs sm:text-sm focus:outline-none placeholder-slate-400 dark:placeholder-[#8696a0]" />
+          </div>
+
+          <div class="flex items-center gap-1.5 text-xs overflow-x-auto">
+            <button onclick="setChatFilter('all')" id="filter-all" class="px-3 py-1 rounded-full font-medium transition cursor-pointer bg-wa-teal/15 text-wa-teal shrink-0">All</button>
+            <button onclick="setChatFilter('unread')" id="filter-unread" class="px-3 py-1 rounded-full font-medium transition cursor-pointer bg-slate-100 dark:bg-wa-panelDark text-slate-500 dark:text-[#8696a0] shrink-0">Unread</button>
+            <button onclick="setChatFilter('direct')" id="filter-direct" class="px-3 py-1 rounded-full font-medium transition cursor-pointer bg-slate-100 dark:bg-wa-panelDark text-slate-500 dark:text-[#8696a0] shrink-0">0-Hop Direct</button>
+            <button onclick="setChatFilter('queued')" id="filter-queued" class="px-3 py-1 rounded-full font-medium transition cursor-pointer bg-slate-100 dark:bg-wa-panelDark text-slate-500 dark:text-[#8696a0] shrink-0">Outbox</button>
+          </div>
+        </div>
+
+        <!-- Conversations List -->
+        <div id="chatListContainer" class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/50"></div>
+      </div>
+
+      <!-- VIEW 2: NEARBY MESH & ZERO-SIM PEER DISCOVERY -->
+      <div id="panelView-mesh" class="hidden flex-col h-full">
+        <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 shrink-0">
+          <div>
+            <h2 class="text-base font-bold">Nearby Offline Mesh</h2>
+            <p class="text-[11px] text-wa-teal font-medium">Zero-Internet • Zero-SIM P2P Radar</p>
+          </div>
+          <button onclick="scanNearbyPeers()" class="px-3 py-1.5 rounded-full bg-wa-teal hover:bg-wa-tealDark text-white text-xs font-semibold transition cursor-pointer">
+            ↻ Scan Radio
+          </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+          <!-- Multi-Tab Live Offline P2P Callout -->
+          <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                Live Cross-Tab Mesh Bridge
+              </span>
+              <span id="liveTabPeersCount" class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">1 Node Active</span>
+            </div>
+            <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+              Open this page in a <strong>second browser tab</strong> (even with Wi-Fi & internet turned off!) to discover it here and send real offline P2P messages between tabs.
+            </p>
+            <div id="liveBrowserTabsList" class="space-y-1.5 pt-1"></div>
+          </div>
+
+          <!-- Pair via 6-Char Peer Invite Code (No Phone Number Needed) -->
+          <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-wa-panelDark border border-slate-200 dark:border-slate-700/60 space-y-2.5">
+            <div class="text-xs font-semibold">Pair by Zero-SIM Invite Code</div>
+            <div class="flex gap-2">
+              <input id="pairCodeInput" type="text" placeholder="Enter Peer Name or NODE-XXXX" class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-wa-bgDark text-xs font-mono focus:outline-none focus:ring-1 focus:ring-wa-teal" />
+              <button onclick="pairByCustomCode()" class="px-3.5 py-2 rounded-xl bg-wa-teal hover:bg-wa-tealDark text-white text-xs font-semibold transition cursor-pointer">Pair</button>
+            </div>
+          </div>
+
+          <!-- Discovered Simulated Local Mesh Nodes -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Discovered Local Radio Nodes</span>
+              <span class="text-[10px] font-mono text-slate-400">BLE / Wi-Fi Direct</span>
+            </div>
+            <div id="discoveredMeshPeersList" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 3: EPHEMERAL LOCAL STATUS BROADCASTS -->
+      <div id="panelView-status" class="hidden flex-col h-full">
+        <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 shrink-0">
+          <div>
+            <h2 class="text-base font-bold">Local Mesh Broadcasts</h2>
+            <p class="text-[11px] text-slate-400">Ephemeral notes shared over local radio</p>
+          </div>
+          <button onclick="openNewBroadcastModal()" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-wa-teal text-white hover:bg-wa-tealDark transition cursor-pointer">+ Broadcast</button>
+        </div>
+        <div id="statusListContainer" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+      </div>
+
+      <!-- VIEW 4: OUTBOX & LOCAL VAULT -->
+      <div id="panelView-queue" class="hidden flex-col h-full">
+        <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 shrink-0">
+          <div>
+            <h2 class="text-base font-bold">Outbox & Local Vault</h2>
+            <p class="text-[11px] text-slate-500 dark:text-[#8696a0]">Offline packet queue & backup</p>
+          </div>
+          <span id="queueHeaderBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500">0 Queued</span>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+          <!-- Radio State Card -->
+          <div class="p-4 rounded-2xl bg-slate-100 dark:bg-wa-panelDark border border-slate-200 dark:border-slate-700/60 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Mesh Radio Mode</span>
+              <span id="inspectorConnectionPill" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500">Offline Mesh Active</span>
+            </div>
+            <p id="inspectorConnectionDesc" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Transmitting over local Wi-Fi Direct / BLE mesh with zero internet or SIM card.
+            </p>
+            <div class="flex gap-2 pt-1">
+              <button onclick="flushOfflineQueue(true)" class="flex-1 py-2 px-3 rounded-xl bg-wa-teal hover:bg-wa-tealDark text-white text-xs font-semibold transition cursor-pointer">
+                Flush Outbox
+              </button>
+              <button onclick="cycleTransportMode()" class="py-2 px-3 rounded-xl bg-slate-200 dark:bg-slate-700 hover:opacity-90 text-xs font-semibold transition cursor-pointer">
+                Cycle Mode
+              </button>
+            </div>
+          </div>
+
+          <!-- Local Vault Backup & Restore -->
+          <div class="p-4 rounded-2xl bg-slate-100 dark:bg-wa-panelDark border border-slate-200 dark:border-slate-700/60 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold">Offline Device Storage</span>
+              <span id="storageSizeLabel" class="font-mono text-wa-teal">0 KB</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div id="storageBarFill" class="h-full bg-wa-teal rounded-full transition-all duration-300" style="width: 12%"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span id="totalMessagesStoredLabel">0 messages cached</span>
+              <span>Zero cloud dependency</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button onclick="exportLocalVaultJson()" class="py-2 px-2.5 rounded-xl bg-white dark:bg-wa-bgDark border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-wa-teal transition cursor-pointer">
+                ⬇ Export Vault
+              </button>
+              <button onclick="triggerImportIdentityFile()" class="py-2 px-2.5 rounded-xl bg-white dark:bg-wa-bgDark border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:border-wa-teal transition cursor-pointer">
+                ⬆ Import Vault
+              </button>
+            </div>
+          </div>
+
+          <!-- Queued Outbox Packets -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Air-Gapped Outbox Packets</h3>
+              <button onclick="clearLocalCachePrompt()" class="text-[11px] text-rose-500 hover:underline cursor-pointer">Reset Device</button>
+            </div>
+            <div id="queuedMessagesList" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 5: ZERO-SIM IDENTITY & PASS -->
+      <div id="panelView-profile" class="hidden flex-col h-full">
+        <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800/80 shrink-0">
+          <div>
+            <h2 class="text-base font-bold">Zero-SIM Identity Pass</h2>
+            <p class="text-[11px] text-wa-teal font-medium">No Phone Number • Local Keypair</p>
+          </div>
+          <button onclick="openOnboardingModal()" class="text-xs font-semibold text-wa-teal hover:underline cursor-pointer">Setup Wizard</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-5 space-y-5">
+          <!-- Cryptographic Identity Card -->
+          <div class="p-4 rounded-2xl bg-gradient-to-br from-teal-800 via-emerald-900 to-slate-900 text-white shadow-lg space-y-3 border border-emerald-500/30">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-mono uppercase tracking-widest text-emerald-300">OFFLINE MESH PASSPORT</span>
+              <span class="px-2 py-0.5 rounded bg-black/30 text-[10px] font-mono">SIM: NONE</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <div id="profilePassAvatar" class="w-14 h-14 rounded-2xl bg-wa-teal flex items-center justify-center text-lg font-bold shadow">ME</div>
+              <div class="min-w-0">
+                <div id="profilePassName" class="font-bold text-base truncate">Alex Rivera</div>
+                <div id="profilePassPeerId" class="font-mono text-xs text-emerald-300 truncate">NODE-8F4A-92C1</div>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+              <span class="text-[11px] text-emerald-200/80 truncate" id="profilePassInviteCode">PAIR-8F4A92</span>
+              <button onclick="copyPeerInviteCode()" class="px-3 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition cursor-pointer">
+                Copy Passcode
+              </button>
+            </div>
+          </div>
+
+          <!-- Editable Local Handle -->
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Display Handle</label>
+              <input id="profileNameInput" type="text" oninput="updateUserProfile()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-wa-panelDark text-sm focus:outline-none focus:ring-1 focus:ring-wa-teal" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Broadcast Bio</label>
+              <input id="profileBioInput" type="text" oninput="updateUserProfile()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-wa-panelDark text-sm focus:outline-none focus:ring-1 focus:ring-wa-teal" />
+            </div>
+            <div class="p-3 rounded-xl bg-slate-100 dark:bg-wa-panelDark text-xs space-y-1">
+              <div class="flex justify-between"><span class="text-slate-400">SIM Card Required:</span><span class="font-semibold text-emerald-500">No (0 SIMs)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Phone Number:</span><span class="font-mono text-slate-400">Unlinked / Anonymous</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Registration Server:</span><span class="font-semibold text-emerald-500">None (100% Local)</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 6: SETTINGS -->
+      <div id="panelView-settings" class="hidden flex-col h-full">
+        <div class="h-16 px-4 flex items-center border-b border-slate-200 dark:border-slate-800/80 shrink-0">
+          <h2 class="text-lg font-bold">Mesh & App Settings</h2>
+        </div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-3">
+          <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-wa-panelDark flex items-center justify-between">
+            <div>
+              <div class="text-sm font-medium">Dark Appearance</div>
+              <div class="text-xs text-slate-500 dark:text-[#8696a0]">OLED-friendly dark mode</div>
+            </div>
+            <button onclick="toggleDarkMode()" id="themeSwitchBtn" class="w-12 h-6 rounded-full bg-wa-teal p-1 transition-colors flex items-center cursor-pointer">
+              <span id="themeSwitchKnob" class="w-4 h-4 rounded-full bg-white transform translate-x-6 transition-transform"></span>
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-wa-panelDark flex items-center justify-between">
+            <div>
+              <div class="text-sm font-medium">Simulated Mesh Peer Replies</div>
+              <div class="text-xs text-slate-500 dark:text-[#8696a0]">Demo nearby nodes respond over radio</div>
+            </div>
+            <button onclick="toggleAutoReplies()" id="autoReplyBtn" class="w-12 h-6 rounded-full bg-wa-teal p-1 transition-colors flex items-center cursor-pointer">
+              <span id="autoReplyKnob" class="w-4 h-4 rounded-full bg-white transform translate-x-6 transition-transform"></span>
+            </button>
+          </div>
+
+          <div class="p-3.5 rounded-2xl bg-slate-100 dark:bg-wa-panelDark flex items-center justify-between">
+            <div>
+              <div class="text-sm font-medium">Mesh Delivery Receipts</div>
+              <div class="text-xs text-slate-500 dark:text-[#8696a0]">Send ACK packets when messages are read</div>
+            </div>
+            <button onclick="toggleReadReceipts()" id="readReceiptsBtn" class="w-12 h-6 rounded-full bg-wa-teal p-1 transition-colors flex items-center cursor-pointer">
+              <span id="readReceiptsKnob" class="w-4 h-4 rounded-full bg-white transform translate-x-6 transition-transform"></span>
+            </button>
+          </div>
+
+          <button onclick="openOnboardingModal()" class="w-full py-2.5 rounded-xl bg-slate-200 dark:bg-wa-panelDark hover:opacity-90 text-xs font-semibold transition cursor-pointer">
+            Generate New Zero-SIM Identity
+          </button>
+
+          <button onclick="clearLocalCachePrompt()" class="w-full py-2.5 rounded-xl border border-rose-500/40 text-rose-500 hover:bg-rose-500/10 text-xs font-semibold transition cursor-pointer">
+            Wipe Local Storage & Reset Demo
+          </button>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- =================================================================== -->
+    <!-- 3. RIGHT-SIDE VERTICAL NAVIGATION RAIL (PRIMARY NAVIGATION)         -->
+    <!-- =================================================================== -->
+    <nav id="rightNavRail" aria-label="Primary Right Navigation" class="w-16 bg-wa-railLight dark:bg-wa-railDark border-l border-slate-200 dark:border-slate-800/90 flex flex-col items-center justify-between py-3 shrink-0 z-40">
+
+      <!-- Top Icons: Chats, Nearby Mesh Peers, Status Broadcasts, Outbox Vault -->
+      <div class="flex flex-col items-center gap-3 w-full">
+
+        <!-- 1. Chats -->
+        <button onclick="switchNavTab('chats')" id="navBtn-chats" class="nav-rail-btn relative group w-11 h-11 rounded-2xl flex items-center justify-center transition cursor-pointer bg-wa-teal/15 text-wa-teal" title="Offline Chats">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+          <span id="navUnreadBadge" class="hidden absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-wa-teal text-white text-[10px] font-bold flex items-center justify-center shadow">0</span>
+        </button>
+
+        <!-- 2. Nearby Mesh / Zero-SIM Peers -->
+        <button onclick="switchNavTab('mesh')" id="navBtn-mesh" class="nav-rail-btn relative group w-11 h-11 rounded-2xl flex items-center justify-center text-slate-500 dark:text-[#aebac1] hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer" title="Nearby Mesh & Zero-SIM Peers">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>
+          <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500"></span>
+        </button>
+
+        <!-- 3. Local Status Broadcasts -->
+        <button onclick="switchNavTab('status')" id="navBtn-status" class="nav-rail-btn relative group w-11 h-11 rounded-2xl flex items-center justify-center text-slate-500 dark:text-[#aebac1] hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer" title="Local Mesh Broadcasts">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/></svg>
+        </button>
+
+        <!-- 4. Outbox & Local Vault -->
+        <button onclick="switchNavTab('queue')" id="navBtn-queue" class="nav-rail-btn relative group w-11 h-11 rounded-2xl flex items-center justify-center text-slate-500 dark:text-[#aebac1] hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer" title="Outbox & Local Vault">
+          <svg id="syncRailIcon" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
+          <span id="navQueueBadge" class="hidden absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold flex items-center justify-center shadow">0</span>
+        </button>
+
+      </div>
+
+      <!-- Bottom Icons: Theme Toggle, Settings, Zero-SIM Identity Pass -->
+      <div class="flex flex-col items-center gap-3 w-full">
+
+        <!-- Theme Toggle -->
+        <button onclick="toggleDarkMode()" class="w-11 h-11 rounded-2xl flex items-center justify-center text-slate-500 dark:text-[#aebac1] hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer" title="Toggle Dark/Light Theme">
+          <svg class="w-5 h-5 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+
+        <!-- Settings -->
+        <button onclick="switchNavTab('settings')" id="navBtn-settings" class="nav-rail-btn w-11 h-11 rounded-2xl flex items-center justify-center text-slate-500 dark:text-[#aebac1] hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer" title="Settings">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </button>
+
+        <!-- Zero-SIM Identity Pass Avatar -->
+        <button onclick="switchNavTab('profile')" id="navBtn-profile" class="nav-rail-btn w-10 h-10 rounded-full bg-wa-teal text-white font-bold text-xs flex items-center justify-center shadow-md hover:ring-2 hover:ring-wa-teal transition cursor-pointer" title="Zero-SIM Identity Passport">
+          ME
+        </button>
+
+      </div>
+    </nav>
+
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- TOASTS & CUSTOM MODALS                                              -->
+  <!-- =================================================================== -->
+  <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <div id="modalBackdrop" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+    <div id="modalCard" class="bg-wa-panelLight dark:bg-wa-panelDark border border-slate-200 dark:border-slate-700/80 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4 transform transition-all"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, CRYPTOGRAPHIC PEER ID GENERATOR & DEFAULT STATE
+    // =========================================================================
+    const STORAGE_KEY = 'chatsapp_zero_sim_mesh_v2';
+    const MESH_CHANNEL_NAME = 'chatsapp_offline_mesh_bus';
+    const TAB_SESSION_ID = 'TAB_' + Math.random().toString(36).slice(2, 8).toUpperCase();
+
+    const AVATAR_COLORS = [
+      'bg-emerald-600',
+      'bg-teal-600',
+      'bg-cyan-600',
+      'bg-indigo-600',
+      'bg-amber-600',
+      'bg-rose-600'
+    ];
+
+    function generatePeerId() {
+      const hex = () => Math.floor(1000 + Math.random() * 9000).toString(16).toUpperCase().padStart(4, '0');
+      return `NODE-${hex()}-${hex()}`;
+    }
+
+    const DEFAULT_STATE = {
+      onboarded: false,
+      transportMode: 'mesh', // 'mesh' (Offline Mesh Active) | 'airgapped' (Out-of-Range Outbox) | 'relay' (Optional Internet Bridge)
+      darkMode: true,
+      autoReplies: true,
+      readReceipts: true,
+      activeChatId: 'chat_amina',
+      activeNavTab: 'chats',
+      chatFilter: 'all',
+      userProfile: {
+        name: 'Alex Rivera',
+        bio: 'No SIM • Offline Mesh Node',
+        peerId: generatePeerId(),
+        avatarColor: 'bg-emerald-600'
+      },
+      drafts: {},
+      statuses: [
+        { id: 'st_1', author: 'Amina Chowdhury', peerId: 'NODE-4A19-C802', avatarColor: 'bg-emerald-600', initials: 'AC', time: '6m ago', caption: 'Zero-SIM mesh link active across the entire campus with 0ms internet dependency 📡', viewed: false },
+        { id: 'st_2', author: 'Community Relief Hub', peerId: 'NODE-0001-HUB0', avatarColor: 'bg-teal-600', initials: 'CR', time: '24m ago', caption: 'Offline weather & emergency map packets cached and ready for 0-hop relay.', viewed: false },
+        { id: 'st_3', author: 'Rafiul Hasan', peerId: 'NODE-7E21-B904', avatarColor: 'bg-indigo-600', initials: 'RH', time: '1h ago', caption: 'Testing 1-hop Bluetooth/Wi-Fi Direct forwarding without any SIM card!', viewed: true }
+      ],
+      discoveredPeers: [
+        { peerId: 'NODE-9B31-E410', name: 'Nadia Islam (Solar Relay)', hops: '1-Hop Mesh', signal: '-64 dBm', avatarColor: 'bg-cyan-600', initials: 'NI', paired: false },
+        { peerId: 'NODE-2C88-F109', name: 'Field Medic Unit 2', hops: '0-Hop Direct', signal: '-51 dBm', avatarColor: 'bg-rose-600', initials: 'FM', paired: false },
+        { peerId: 'NODE-6D04-A771', name: 'Harbor Library Node', hops: '2-Hop Mesh', signal: '-76 dBm', avatarColor: 'bg-amber-600', initials: 'HL', paired: false }
+      ],
+      chats: [
+        {
+          id: 'chat_amina',
+          peerId: 'NODE-4A19-C802',
+          name: 'Amina Chowdhury',
+          isGroup: false,
+          hops: '0-HOP DIRECT',
+          signal: '-48 dBm',
+          online: true,
+          avatarColor: 'bg-emerald-600',
+          initials: 'AC',
+          unread: 1,
+          replies: [
+            "Received directly over 0-hop local radio! Zero internet used 📡",
+            "No SIM card needed at all — your NODE ID paired instantaneously.",
+            "Signal is rock solid (-48 dBm). Sending local ACK packet now!",
+            "Even if you switch to Air-Gapped mode, my node will catch your outbox as soon as we're back in range."
+          ],
+          messages: [
+            { id: 'm_1', sender: 'them', text: 'Welcome to ChatsApp Mesh! Notice you did not need a phone number or SIM card to register.', timestamp: Date.now() - 3600000 * 1.5, status: 'read', reactions: ['🔥'] },
+            { id: 'm_2', sender: 'me', text: 'Awesome! So this entire thread works completely without internet or cellular towers?', timestamp: Date.now() - 3600000 * 1.4, status: 'read', reactions: [] },
+            { id: 'm_3', sender: 'them', text: '100%. Open a second browser tab with your Wi-Fi turned off and watch messages hop between tabs in real time!', timestamp: Date.now() - 900000, status: 'read', reactions: ['🚀'] }
+          ]
+        },
+        {
+          id: 'chat_relief',
+          peerId: 'NODE-0001-HUB0',
+          name: 'Community Relief Mesh',
+          isGroup: true,
+          hops: '1-HOP MESH',
+          signal: '-61 dBm',
+          online: true,
+          avatarColor: 'bg-teal-600',
+          initials: 'CR',
+          unread: 1,
+          replies: [
+            "Rafiul: Packet forwarded via 1-hop local bridge 👍",
+            "Sadia: Offline map tiles verified and cached locally.",
+            "Coordinator: All zero-SIM nodes accounted for on local channel 6."
+          ],
+          messages: [
+            { id: 'm_10', sender: 'them', senderName: 'Coordinator (NODE-0001)', text: 'Local mesh channel active. All nearby zero-SIM devices can broadcast status & coordinates offline.', timestamp: Date.now() - 5400000, status: 'read', reactions: [] },
+            { id: 'm_11', sender: 'them', senderName: 'Rafiul (NODE-7E21)', text: 'Battery at 94%, acting as a 1-hop relay for the south block.', timestamp: Date.now() - 3200000, status: 'read', reactions: ['❤️'] }
+          ]
+        },
+        {
+          id: 'chat_rafi',
+          peerId: 'NODE-7E21-B904',
+          name: 'Rafiul Hasan',
+          isGroup: false,
+          hops: '1-HOP MESH',
+          signal: '-67 dBm',
+          online: true,
+          avatarColor: 'bg-indigo-600',
+          initials: 'RH',
+          unread: 0,
+          replies: [
+            "Got your packet over the 1-hop relay!",
+            "Cryptographic signature verified locally ✅"
+          ],
+          messages: [
+            { id: 'm_20', sender: 'me', text: 'Testing multi-hop delivery without SIM registration.', timestamp: Date.now() - 7200000, status: 'read', reactions: [] },
+            { id: 'm_21', sender: 'them', text: 'Loud and clear! Delivered via Amina’s node in 18ms.', timestamp: Date.now() - 7000000, status: 'read', reactions: [] }
+          ]
+        }
+      ]
+    };
+
+    let state = loadState();
+    let activeReplyQuote = null;
+    let isSyncing = false;
+    let voiceTimerInterval = null;
+    let voiceSeconds = 0;
+    let selectedOnboardColor = state.userProfile.avatarColor || 'bg-emerald-600';
+    let liveTabNodes = {}; // { peerId: { name, peerId, avatarColor, lastSeen } }
+
+    // =========================================================================
+    // 2. REAL CROSS-TAB OFFLINE P2P MESH BUS (BroadcastChannel)
+    // =========================================================================
+    let meshBus = null;
+    try {
+      meshBus = new BroadcastChannel(MESH_CHANNEL_NAME);
+      meshBus.onmessage = (event) => {
+        handleIncomingMeshFrame(event.data);
+      };
+    } catch (e) {
+      console.warn('BroadcastChannel unavailable, falling back to single-tab mode:', e);
+    }
+
+    function broadcastMeshFrame(frame) {
+      if (!meshBus || state.transportMode === 'airgapped') return;
+      try {
+        meshBus.postMessage({
+          ...frame,
+          originTab: TAB_SESSION_ID,
+          senderPeerId: state.userProfile.peerId,
+          senderName: state.userProfile.name,
+          senderColor: state.userProfile.avatarColor,
+          sentAt: Date.now()
+        });
+      } catch (err) {
+        console.warn('Mesh broadcast error:', err);
+      }
+    }
+
+    function handleIncomingMeshFrame(frame) {
+      if (!frame || frame.originTab === TAB_SESSION_ID) return;
+
+      // Track live peer tab presence
+      if (frame.senderPeerId && frame.senderPeerId !== state.userProfile.peerId) {
+        liveTabNodes[frame.senderPeerId] = {
+          peerId: frame.senderPeerId,
+          name: frame.senderName || 'Nearby Tab Node',
+          avatarColor: frame.senderColor || 'bg-emerald-600',
+          lastSeen: Date.now()
+        };
+        renderLiveTabPeers();
+      }
+
+      if (frame.type === 'BEACON_PING') {
+        // Reply with our own presence so the other tab discovers us immediately
+        broadcastMeshFrame({ type: 'BEACON_PONG' });
+        return;
+      }
+
+      if (frame.type === 'BEACON_PONG') {
+        return;
+      }
+
+      if (frame.type === 'P2P_CHAT_MESSAGE') {
+        // Accept message if addressed to our Peer ID or broadcast
+        if (frame.targetPeerId && frame.targetPeerId !== state.userProfile.peerId) return;
+        if (state.transportMode === 'airgapped') return;
+
+        let chat = state.chats.find(c => c.peerId === frame.senderPeerId);
+        if (!chat) {
+          const initials = (frame.senderName || 'P2').split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+          chat = {
+            id: 'chat_' + frame.senderPeerId,
+            peerId: frame.senderPeerId,
+            name: `${frame.senderName} (Live P2P)`,
+            isGroup: false,
+            hops: '0-HOP P2P TAB',
+            signal: '-32 dBm',
+            online: true,
+            avatarColor: frame.senderColor || 'bg-emerald-600',
+            initials: initials || 'P2',
+            unread: 0,
+            replies: [],
+            messages: []
+          };
+          state.chats.unshift(chat);
+        }
+
+        // Avoid duplicate message IDs
+        if (chat.messages.some(m => m.id === frame.message.id)) return;
+
+        chat.messages.push({
+          ...frame.message,
+          sender: 'them',
+          status: 'read'
+        });
+
+        if (chat.id !== state.activeChatId) {
+          chat.unread = (chat.unread || 0) + 1;
+        }
+
+        state.chats = [chat, ...state.chats.filter(c => c.id !== chat.id)];
+        saveState();
+        renderAll();
+        showToast(`Offline P2P packet received from ${frame.senderName}`, 'emerald');
+
+        // Send delivery ACK back over BroadcastChannel
+        broadcastMeshFrame({
+          type: 'P2P_ACK',
+          targetPeerId: frame.senderPeerId,
+          messageId: frame.message.id
+        });
+      }
+
+      if (frame.type === 'P2P_ACK' && frame.targetPeerId === state.userProfile.peerId) {
+        state.chats.forEach(c => {
+          const msg = c.messages.find(m => m.id === frame.messageId);
+          if (msg) {
+            msg.status = state.readReceipts ? 'read' : 'delivered';
+          }
+        });
+        saveState();
+        renderMessages();
+        renderChatList();
+      }
+    }
+
+    // =========================================================================
+    // 3. STATE PERSISTENCE & INITIALIZATION
+    // =========================================================================
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          return { ...DEFAULT_STATE, ...parsed };
+        }
+      } catch (err) {
+        console.warn('State parse fallback:', err);
+      }
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        updateStorageMetrics();
+      } catch (err) {
+        console.error('Local vault save error:', err);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      populateEmojiGrid();
+      syncInputWithDraft();
+
+      if (!state.onboarded) {
+        openOnboardingModal();
+      }
+
+      renderAll();
+
+      // Announce our offline mesh node to any other open tabs
+      broadcastMeshFrame({ type: 'BEACON_PING' });
+      setInterval(() => {
+        if (state.transportMode !== 'airgapped') {
+          broadcastMeshFrame({ type: 'BEACON_PING' });
+        }
+      }, 5000);
+
+      // Close popovers on outside click
+      document.addEventListener('click', (e) => {
+        const attachPop = document.getElementById('attachmentPopover');
+        const attachBtn = document.getElementById('attachBtn');
+        if (attachPop && !attachPop.contains(e.target) && !attachBtn.contains(e.target)) {
+          attachPop.classList.add('hidden');
+        }
+
+        const emojiPop = document.getElementById('emojiPopover');
+        const emojiBtn = document.getElementById('emojiBtn');
+        if (emojiPop && !emojiPop.contains(e.target) && !emojiBtn.contains(e.target)) {
+          emojiPop.classList.add('hidden');
+        }
+      });
+    });
+
+    function renderAll() {
+      updateTransportUI();
+      renderChatList();
+      renderActiveChatHeader();
+      renderMessages();
+      renderDiscoveredPeers();
+      renderLiveTabPeers();
+      renderStatusList();
+      renderOfflineQueueInspector();
+      updateNavBadges();
+      updateProfileAndSettingsUI();
+    }
+
+    // =========================================================================
+    // 4. ZERO-SIM ONBOARDING & IDENTITY MANAGEMENT
+    // =========================================================================
+    function openOnboardingModal() {
+      const overlay = document.getElementById('onboardingOverlay');
+      document.getElementById('onboardPeerId').textContent = state.userProfile.peerId;
+      document.getElementById('onboardNameInput').value = state.userProfile.name === 'Alex Rivera' && !state.onboarded ? '' : state.userProfile.name;
+      selectedOnboardColor = state.userProfile.avatarColor || 'bg-emerald-600';
+      renderOnboardColorPicker();
+      overlay.classList.remove('hidden');
+    }
+
+    function renderOnboardColorPicker() {
+      const container = document.getElementById('onboardColorPicker');
+      container.innerHTML = AVATAR_COLORS.map(c => `
+        <button type="button" onclick="selectOnboardColor('${c}')" class="w-9 h-9 rounded-full ${c} transition transform cursor-pointer ${
+          selectedOnboardColor === c ? 'ring-2 ring-offset-2 ring-wa-teal dark:ring-offset-wa-panelDark scale-110' : 'opacity-75 hover:opacity-100'
+        }"></button>
+      `).join('');
+    }
+
+    function selectOnboardColor(color) {
+      selectedOnboardColor = color;
+      renderOnboardColorPicker();
+    }
+
+    function regenerateOnboardingKey() {
+      state.userProfile.peerId = generatePeerId();
+      document.getElementById('onboardPeerId').textContent = state.userProfile.peerId;
+    }
+
+    function completeZeroSimOnboarding() {
+      const rawName = document.getElementById('onboardNameInput').value.trim();
+      state.userProfile.name = rawName || 'Mesh Nomad';
+      state.userProfile.avatarColor = selectedOnboardColor;
+      state.onboarded = true;
+      saveState();
+      document.getElementById('onboardingOverlay').classList.add('hidden');
+      broadcastMeshFrame({ type: 'BEACON_PING' });
+      renderAll();
+      showToast(`Offline Node ${state.userProfile.peerId} activated — No SIM needed!`, 'emerald');
+    }
+
+    function copyPeerInviteCode() {
+      const code = `${state.userProfile.name} | ${state.userProfile.peerId}`;
+      const temp = document.createElement('textarea');
+      temp.value = code;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('Zero-SIM Peer Passcode copied to clipboard!', 'emerald');
+    }
+
+    // =========================================================================
+    // 5. OFFLINE MESH TRANSPORT MODES & OUTBOX FLUSH
+    // =========================================================================
+    function cycleTransportMode() {
+      const order = ['mesh', 'airgapped', 'relay'];
+      const next = order[(order.indexOf(state.transportMode) + 1) % order.length];
+      setTransportMode(next);
+    }
+
+    function setTransportMode(mode) {
+      state.transportMode = mode;
+      saveState();
+      updateTransportUI();
+
+      if (mode === 'mesh') {
+        showToast('Offline Mesh Radio Active (0 Internet • Wi-Fi Direct/BLE)', 'emerald');
+        broadcastMeshFrame({ type: 'BEACON_PING' });
+        flushOfflineQueue(false);
+      } else if (mode === 'airgapped') {
+        showToast('Air-Gapped Out-of-Range Mode — messages queued locally', 'amber');
+      } else {
+        showToast('Hybrid Relay Bridge Active — flushing all outbox packets', 'emerald');
+        flushOfflineQueue(false);
+      }
+    }
+
+    function updateTransportUI() {
+      const btn = document.getElementById('transportToggleBtn');
+      const dot = document.getElementById('transportDot');
+      const label = document.getElementById('transportLabel');
+      const labelShort = document.getElementById('transportLabelShort');
+      const banner = document.getElementById('meshStatusBanner');
+      const bannerIcon = document.getElementById('meshBannerIcon');
+      const bannerText = document.getElementById('meshBannerText');
+      const inspectorPill = document.getElementById('inspectorConnectionPill');
+      const inspectorDesc = document.getElementById('inspectorConnectionDesc');
+
+      const queuedCount = getQueuedMessages().length;
+
+      if (state.transportMode === 'mesh') {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 transition-all shadow-sm cursor-pointer';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+        label.textContent = isSyncing ? 'Mesh Hopping...' : 'Offline Mesh';
+        labelShort.textContent = 'Mesh';
+
+        banner.className = 'px-4 py-1.5 text-xs font-medium flex items-center justify-between gap-2 z-20 bg-emerald-600/15 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-b border-emerald-500/20';
+        bannerIcon.innerHTML = `<svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>`;
+        bannerText.textContent = `No-Internet Mesh Active • Zero-SIM ID: ${state.userProfile.peerId} • Local P2P Ready`;
+
+        if (inspectorPill) {
+          inspectorPill.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-500';
+          inspectorPill.textContent = 'Offline Mesh Active';
+          inspectorDesc.textContent = 'Transmitting peer-to-peer over local Wi-Fi Direct / BLE mesh with zero internet or SIM card.';
+        }
+      } else if (state.transportMode === 'airgapped') {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border border-amber-500/40 bg-amber-500/15 text-amber-600 dark:text-amber-400 transition-all shadow-sm cursor-pointer';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse';
+        label.textContent = 'Air-Gapped';
+        labelShort.textContent = 'Outbox';
+
+        banner.className = 'px-4 py-1.5 text-xs font-medium flex items-center justify-between gap-2 z-20 bg-amber-500/90 text-slate-950';
+        bannerIcon.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+        bannerText.textContent = queuedCount > 0
+          ? `Out-of-Range Air-Gapped — ${queuedCount} packet(s) encrypted in local outbox`
+          : 'Air-Gapped Mode — messages queue locally until a mesh peer enters radio range';
+
+        if (inspectorPill) {
+          inspectorPill.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500';
+          inspectorPill.textContent = 'Air-Gapped Outbox';
+          inspectorDesc.textContent = 'Radio out of range. Packets are signed & queued in localStorage (🕒) until you re-enter mesh range.';
+        }
+      } else {
+        btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border border-sky-500/40 bg-sky-500/15 text-sky-600 dark:text-sky-400 transition-all shadow-sm cursor-pointer';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-sky-400';
+        label.textContent = 'Relay Bridge';
+        labelShort.textContent = 'Relay';
+
+        banner.className = 'px-4 py-1.5 text-xs font-medium flex items-center justify-between gap-2 z-20 bg-sky-500/15 text-sky-600 dark:text-sky-300 border-b border-sky-500/20';
+        bannerIcon.innerHTML = `<svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064"/></svg>`;
+        bannerText.textContent = `Hybrid Mesh + Optional Relay Bridge • Zero-SIM ID: ${state.userProfile.peerId}`;
+
+        if (inspectorPill) {
+          inspectorPill.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-500/15 text-sky-400';
+          inspectorPill.textContent = 'Relay Bridge';
+          inspectorDesc.textContent = 'Bridging local offline mesh packets with optional long-range relays.';
+        }
+      }
+    }
+
+    function getQueuedMessages() {
+      const queued = [];
+      state.chats.forEach(chat => {
+        chat.messages.forEach(msg => {
+          if (msg.status === 'queued') {
+            queued.push({ chatId: chat.id, chatName: chat.name, msg });
+          }
+        });
+      });
+      return queued;
+    }
+
+    function flushOfflineQueue(manualTrigger = false) {
+      if (state.transportMode === 'airgapped') {
+        if (manualTrigger) {
+          showToast('Switch from Air-Gapped to Offline Mesh to transmit queued packets.', 'amber');
+        }
+        return;
+      }
+
+      const queuedItems = getQueuedMessages();
+      if (queuedItems.length === 0) {
+        if (manualTrigger) showToast('Outbox is empty — all local packets delivered!', 'emerald');
+        return;
+      }
+
+      isSyncing = true;
+      updateTransportUI();
+
+      setTimeout(() => {
+        const affectedChatIds = new Set();
+        queuedItems.forEach(item => {
+          item.msg.status = 'sent';
+          affectedChatIds.add(item.chatId);
+          const chat = state.chats.find(c => c.id === item.chatId);
+          if (chat) {
+            broadcastMeshFrame({
+              type: 'P2P_CHAT_MESSAGE',
+              targetPeerId: chat.peerId,
+              message: item.msg
+            });
+          }
+        });
+        saveState();
+        renderMessages();
+        renderChatList();
+        renderOfflineQueueInspector();
+        updateNavBadges();
+
+        setTimeout(() => {
+          queuedItems.forEach(item => {
+            item.msg.status = state.readReceipts ? 'read' : 'delivered';
+          });
+          isSyncing = false;
+          saveState();
+          updateTransportUI();
+          renderMessages();
+          renderChatList();
+          showToast(`Delivered ${queuedItems.length} queued packet(s) over offline mesh!`, 'emerald');
+
+          affectedChatIds.forEach(chatId => triggerSimulatedReply(chatId));
+        }, 700);
+      }, 650);
+    }
+
+    // =========================================================================
+    // 6. MESSAGING, REPLY QUOTES, REACTIONS & VOICE NOTES
+    // =========================================================================
+    function getActiveChat() {
+      return state.chats.find(c => c.id === state.activeChatId) || state.chats[0];
+    }
+
+    function setReplyQuote(msgId) {
+      const chat = getActiveChat();
+      const msg = chat?.messages.find(m => m.id === msgId);
+      if (!msg) return;
+
+      activeReplyQuote = {
+        id: msg.id,
+        author: msg.sender === 'me' ? `${state.userProfile.name} (You)` : (msg.senderName || chat.name),
+        text: msg.text
+      };
+
+      document.getElementById('replyPreviewAuthor').textContent = `Replying to ${activeReplyQuote.author}`;
+      document.getElementById('replyPreviewText').textContent = activeReplyQuote.text;
+      document.getElementById('replyPreviewBar').classList.remove('hidden');
+      document.getElementById('messageInput').focus();
+    }
+
+    function clearReplyQuote() {
+      activeReplyQuote = null;
+      document.getElementById('replyPreviewBar').classList.add('hidden');
+    }
+
+    function toggleReactionOnMessage(msgId, emoji = '👍') {
+      const chat = getActiveChat();
+      const msg = chat?.messages.find(m => m.id === msgId);
+      if (!msg) return;
+      msg.reactions = msg.reactions || [];
+      if (msg.reactions.includes(emoji)) {
+        msg.reactions = msg.reactions.filter(r => r !== emoji);
+      } else {
+        msg.reactions.push(emoji);
+      }
+      saveState();
+      renderMessages();
+    }
+
+    function sendTextMessage() {
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      delete state.drafts[state.activeChatId];
+      updateComposerButton();
+
+      dispatchMessage({
+        type: 'text',
+        text,
+        replyTo: activeReplyQuote ? { ...activeReplyQuote } : null
+      });
+      clearReplyQuote();
+    }
+
+    function sendSimulatedAttachment(kind) {
+      document.getElementById('attachmentPopover').classList.add('hidden');
+      if (kind === 'image') {
+        dispatchMessage({
+          type: 'image',
+          text: 'Compressed_Mesh_Snapshot.webp (42 KB)',
+          attachmentMeta: { label: 'Local_Mesh_Topology.webp', size: '42 KB • Low-Bandwidth', color: 'from-emerald-600 to-teal-900' }
+        });
+      } else if (kind === 'document') {
+        dispatchMessage({
+          type: 'document',
+          text: 'Offline_Sector_Map.pdf',
+          attachmentMeta: { label: 'Offline_Sector_Map.pdf', size: '310 KB • Cached Locally' }
+        });
+      } else if (kind === 'location') {
+        dispatchMessage({
+          type: 'location',
+          text: 'Offline GPS Beacon: 21.7419° N, 91.9547° E',
+          attachmentMeta: { label: 'Local Mesh Beacon Coordinates', coords: '21.7419° N, 91.9547° E' }
+        });
+      }
+    }
+
+    function dispatchMessage(payload) {
+      const chat = getActiveChat();
+      if (!chat) return;
+
+      const isAirGapped = state.transportMode === 'airgapped';
+      const newMsg = {
+        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        sender: 'me',
+        type: payload.type || 'text',
+        text: payload.text,
+        replyTo: payload.replyTo || null,
+        attachmentMeta: payload.attachmentMeta || null,
+        timestamp: Date.now(),
+        status: isAirGapped ? 'queued' : 'sent',
+        reactions: []
+      };
+
+      chat.messages.push(newMsg);
+      state.chats = [chat, ...state.chats.filter(c => c.id !== chat.id)];
+
+      saveState();
+      renderMessages();
+      renderChatList();
+      renderOfflineQueueInspector();
+      updateNavBadges();
+      updateTransportUI();
+
+      if (!isAirGapped) {
+        // Broadcast to any live peer browser tabs over BroadcastChannel
+        broadcastMeshFrame({
+          type: 'P2P_CHAT_MESSAGE',
+          targetPeerId: chat.peerId,
+          message: newMsg
+        });
+
+        // Simulate local radio hop delivery for built-in demo nodes
+        setTimeout(() => {
+          newMsg.status = 'delivered';
+          saveState();
+          renderMessages();
+          renderChatList();
+        }, 320);
+
+        setTimeout(() => {
+          newMsg.status = state.readReceipts ? 'read' : 'delivered';
+          saveState();
+          renderMessages();
+          renderChatList();
+          triggerSimulatedReply(chat.id);
+        }, 850);
+      }
+    }
+
+    function triggerSimulatedReply(chatId) {
+      if (!state.autoReplies || state.transportMode === 'airgapped') return;
+      const chat = state.chats.find(c => c.id === chatId);
+      if (!chat || !chat.replies || chat.replies.length === 0) return;
+
+      if (chat.id === state.activeChatId) {
+        const sub = document.getElementById('activeChatSubtitle');
+        sub.textContent = `${chat.peerId} • transmitting packet...`;
+        sub.classList.add('text-wa-teal');
+      }
+
+      setTimeout(() => {
+        if (state.transportMode === 'airgapped') return;
+        const replyText = chat.replies[Math.floor(Math.random() * chat.replies.length)];
+        const replyMsg = {
+          id: 'm_' + Date.now() + '_r',
+          sender: 'them',
+          senderName: chat.isGroup && replyText.includes(':') ? replyText.split(':')[0] : chat.name,
+          text: chat.isGroup && replyText.includes(':') ? replyText.split(':').slice(1).join(':').trim() : replyText,
+          timestamp: Date.now(),
+          status: 'read',
+          reactions: []
+        };
+
+        chat.messages.push(replyMsg);
+        if (chat.id !== state.activeChatId) {
+          chat.unread = (chat.unread || 0) + 1;
+        }
+        state.chats = [chat, ...state.chats.filter(c => c.id !== chat.id)];
+        saveState();
+
+        if (chat.id === state.activeChatId) {
+          renderActiveChatHeader();
+          renderMessages();
+        }
+        renderChatList();
+        updateNavBadges();
+      }, 1050);
+    }
+
+    // Voice Note Recorder
+    function handleSendOrMicClick() {
+      const input = document.getElementById('messageInput');
+      if (input.value.trim().length > 0) {
+        sendTextMessage();
+      } else {
+        startVoiceRecording();
+      }
+    }
+
+    function startVoiceRecording() {
+      voiceSeconds = 0;
+      document.getElementById('composerInputWrapper').classList.add('hidden');
+      document.getElementById('voiceRecordingWrapper').classList.remove('hidden');
+      document.getElementById('voiceTimer').textContent = '0:00';
+
+      voiceTimerInterval = setInterval(() => {
+        voiceSeconds++;
+        const mins = Math.floor(voiceSeconds / 60);
+        const secs = String(voiceSeconds % 60).padStart(2, '0');
+        document.getElementById('voiceTimer').textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function cancelVoiceRecording() {
+      clearInterval(voiceTimerInterval);
+      document.getElementById('voiceRecordingWrapper').classList.add('hidden');
+      document.getElementById('composerInputWrapper').classList.remove('hidden');
+    }
+
+    function finishVoiceRecording() {
+      clearInterval(voiceTimerInterval);
+      const duration = Math.max(1, voiceSeconds);
+      const mins = Math.floor(duration / 60);
+      const secs = String(duration % 60).padStart(2, '0');
+      cancelVoiceRecording();
+
+      dispatchMessage({
+        type: 'voice',
+        text: `Offline Voice Packet (${mins}:${secs})`,
+        attachmentMeta: { duration: `${mins}:${secs}` }
+      });
+    }
+
+    // =========================================================================
+    // 7. RENDERING: CHAT HEADER, MESSAGES & CONVERSATION LIST
+    // =========================================================================
+    function renderActiveChatHeader() {
+      const chat = getActiveChat();
+      if (!chat) return;
+
+      const avatar = document.getElementById('activeChatAvatar');
+      avatar.className = `w-10 h-10 rounded-full flex items-center justify-center font-semibold text-white text-sm shadow-sm ${chat.avatarColor}`;
+      avatar.textContent = chat.initials;
+
+      document.getElementById('activeChatName').textContent = chat.name;
+      document.getElementById('activeChatHopBadge').textContent = chat.hops || '0-HOP DIRECT';
+
+      const sub = document.getElementById('activeChatSubtitle');
+      sub.classList.remove('text-wa-teal');
+      sub.textContent = `${chat.peerId} • Signal ${chat.signal || '-54 dBm'} • No SIM`;
+    }
+
+    function renderMessages() {
+      const container = document.getElementById('messagesContainer');
+      const chat = getActiveChat();
+      if (!chat) return;
+
+      const searchTerm = (document.getElementById('inChatSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = searchTerm
+        ? chat.messages.filter(m => m.text.toLowerCase().includes(searchTerm))
+        : chat.messages;
+
+      let html = `
+        <div class="flex justify-center my-2">
+          <span class="px-3 py-1 rounded-lg text-[11px] bg-white/85 dark:bg-wa-panelDark/95 text-slate-600 dark:text-[#8696a0] shadow-xs text-center max-w-md">
+            📡 End-to-end signed offline P2P channel with <strong class="font-mono">${escapeHtml(chat.peerId)}</strong>. Zero internet or SIM required.
+          </span>
+        </div>
+      `;
+
+      if (filtered.length === 0) {
+        html += `<div class="text-center text-xs text-slate-400 py-10">No offline messages yet. Say hello over local mesh!</div>`;
+      } else {
+        filtered.forEach(msg => {
+          const isMe = msg.sender === 'me';
+          const timeStr = formatTime(msg.timestamp);
+          const isQueued = msg.status === 'queued';
+
+          let quoteHtml = '';
+          if (msg.replyTo) {
+            quoteHtml = `
+              <div class="mb-1.5 pl-2.5 py-1 pr-2 rounded-lg bg-black/10 dark:bg-black/25 border-l-3 border-wa-teal text-xs">
+                <div class="font-semibold text-[10px] text-wa-teal">${escapeHtml(msg.replyTo.author)}</div>
+                <div class="truncate opacity-80 text-[11px]">${escapeHtml(msg.replyTo.text)}</div>
+              </div>
+            `;
+          }
+
+          let bodyContent = `<p class="text-[14px] leading-relaxed whitespace-pre-wrap break-words">${escapeHtml(msg.text)}</p>`;
+
+          if (msg.type === 'image' && msg.attachmentMeta) {
+            bodyContent = `
+              <div class="mb-1.5 rounded-xl overflow-hidden bg-gradient-to-br ${msg.attachmentMeta.color} p-4 text-white flex flex-col justify-between h-32 w-56 sm:w-64">
+                <span class="text-[10px] uppercase tracking-wider bg-black/30 self-start px-2 py-0.5 rounded font-mono">Mesh Image Packet</span>
+                <div>
+                  <div class="text-xs font-semibold truncate">${escapeHtml(msg.attachmentMeta.label)}</div>
+                  <div class="text-[10px] opacity-80">${msg.attachmentMeta.size}</div>
+                </div>
+              </div>
+              <p class="text-xs opacity-90">${escapeHtml(msg.text)}</p>
+            `;
+          } else if (msg.type === 'document' && msg.attachmentMeta) {
+            bodyContent = `
+              <div class="flex items-center gap-3 p-2.5 rounded-xl bg-black/5 dark:bg-black/20 mb-1">
+                <div class="w-9 h-9 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0 font-bold text-xs">PDF</div>
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold truncate">${escapeHtml(msg.attachmentMeta.label)}</div>
+                  <div class="text-[10px] opacity-70">${msg.attachmentMeta.size}</div>
+                </div>
+              </div>
+            `;
+          } else if (msg.type === 'location' && msg.attachmentMeta) {
+            bodyContent = `
+              <div class="rounded-xl overflow-hidden bg-emerald-900/30 border border-emerald-500/30 p-3 mb-1 w-56">
+                <div class="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
+                  <span>📍</span><span>${escapeHtml(msg.attachmentMeta.label)}</span>
+                </div>
+                <div class="text-[10px] opacity-80 mt-1 font-mono">${msg.attachmentMeta.coords}</div>
+              </div>
+            `;
+          } else if (msg.type === 'voice' && msg.attachmentMeta) {
+            bodyContent = `
+              <div class="flex items-center gap-2.5 py-1 pr-2 min-w-[180px]">
+                <button onclick="showToast('Playing local audio packet (${msg.attachmentMeta.duration})', 'emerald')" class="w-8 h-8 rounded-full bg-wa-teal text-white flex items-center justify-center shrink-0 cursor-pointer">
+                  <svg class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                </button>
+                <div class="flex-1 flex items-center gap-0.5 h-4">
+                  ${[35,70,50,90,60,85,45,95,60,75,50,85,65,40,70].map(h => `<span class="flex-1 bg-current opacity-40 rounded-full" style="height:${h}%"></span>`).join('')}
+                </div>
+                <span class="text-[10px] font-mono opacity-80">${msg.attachmentMeta.duration}</span>
+              </div>
+            `;
+          }
+
+          const reactionsList = msg.reactions && msg.reactions.length > 0
+            ? `<div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white dark:bg-wa-panelDark border border-slate-200 dark:border-slate-700 shadow-xs text-[11px] -mt-2 mb-1">${msg.reactions.join(' ')}</div>`
+            : '';
+
+          html += `
+            <div class="group flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+              <div class="flex items-center gap-1.5 max-w-[85%] sm:max-w-[70%] ${isMe ? 'flex-row-reverse' : 'flex-row'}">
+                <div class="relative px-3 py-2 rounded-2xl shadow-xs ${
+                  isMe
+                    ? 'bg-wa-bubbleOutLight dark:bg-wa-bubbleOutDark text-slate-900 dark:text-[#e9edef] rounded-tr-none bubble-out'
+                    : 'bg-wa-bubbleInLight dark:bg-wa-bubbleInDark text-slate-900 dark:text-[#e9edef] rounded-tl-none bubble-in'
+                } ${isQueued ? 'ring-1 ring-amber-400/60' : ''}">
+                  ${!isMe && chat.isGroup && msg.senderName ? `<div class="text-[11px] font-semibold text-wa-teal mb-0.5">${escapeHtml(msg.senderName)}</div>` : ''}
+                  ${quoteHtml}
+                  ${bodyContent}
+                  <div class="flex items-center justify-end gap-1.5 mt-1 select-none">
+                    ${isQueued ? `<span class="text-[10px] text-amber-600 dark:text-amber-300 font-medium">Outbox queued</span>` : ''}
+                    <span class="text-[10px] opacity-65">${timeStr}</span>
+                    ${isMe ? renderReceiptIcon(msg.status) : ''}
+                  </div>
+                </div>
+
+                <!-- Hover Quick Actions: Reply & React -->
+                <div class="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-1 shrink-0">
+                  <button onclick="setReplyQuote('${msg.id}')" class="p-1.5 rounded-full bg-white/80 dark:bg-wa-panelDark/90 hover:text-wa-teal text-slate-400 shadow-xs cursor-pointer" title="Reply">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+                  </button>
+                  <button onclick="toggleReactionOnMessage('${msg.id}', '👍')" class="p-1 rounded-full bg-white/80 dark:bg-wa-panelDark/90 hover:scale-110 text-xs shadow-xs cursor-pointer" title="React 👍">👍</button>
+                </div>
+              </div>
+              ${reactionsList}
+            </div>
+          `;
+        });
+      }
+
+      container.innerHTML = html;
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function renderReceiptIcon(status) {
+      if (status === 'queued') {
+        return `<span title="Queued in local outbox (Air-Gapped)" class="text-amber-600 dark:text-amber-300 inline-flex items-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </span>`;
+      }
+      if (status === 'sent') {
+        return `<span title="Transmitted to local mesh" class="opacity-70 inline-flex items-center">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        </span>`;
+      }
+      if (status === 'delivered') {
+        return `<span title="Delivered to peer node" class="opacity-75 inline-flex items-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2 13l4 4L16 7m-5 10l4 4L22 7"/></svg>
+        </span>`;
+      }
+      return `<span title="Verified & Read by Peer" class="text-sky-400 inline-flex items-center">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2 13l4 4L16 7m-5 10l4 4L22 7"/></svg>
+      </span>`;
+    }
+
+    function setChatFilter(filter) {
+      state.chatFilter = filter;
+      ['all', 'unread', 'direct', 'queued'].forEach(f => {
+        const el = document.getElementById(`filter-${f}`);
+        if (!el) return;
+        el.className = f === filter
+          ? 'px-3 py-1 rounded-full font-medium transition cursor-pointer bg-wa-teal/15 text-wa-teal shrink-0'
+          : 'px-3 py-1 rounded-full font-medium transition cursor-pointer bg-slate-100 dark:bg-wa-panelDark text-slate-500 dark:text-[#8696a0] shrink-0';
+      });
+      renderChatList();
+    }
+
+    function renderChatList() {
+      const container = document.getElementById('chatListContainer');
+      const query = (document.getElementById('chatSearchInput')?.value || '').trim().toLowerCase();
+
+      const filteredChats = state.chats.filter(chat => {
+        const matchesQuery = !query ||
+          chat.name.toLowerCase().includes(query) ||
+          (chat.peerId && chat.peerId.toLowerCase().includes(query)) ||
+          chat.messages.some(m => m.text.toLowerCase().includes(query));
+        if (!matchesQuery) return false;
+
+        if (state.chatFilter === 'unread') return chat.unread > 0;
+        if (state.chatFilter === 'direct') return (chat.hops || '').includes('0-HOP');
+        if (state.chatFilter === 'queued') return chat.messages.some(m => m.status === 'queued');
+        return true;
+      });
+
+      if (filteredChats.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-xs text-slate-400">No offline conversations match your filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = filteredChats.map(chat => {
+        const isActive = chat.id === state.activeChatId;
+        const lastMsg = chat.messages[chat.messages.length - 1];
+        const draft = state.drafts[chat.id];
+        const queuedCount = chat.messages.filter(m => m.status === 'queued').length;
+
+        let previewHtml = `<span class="font-mono text-[11px] opacity-70">${escapeHtml(chat.peerId)}</span>`;
+        if (draft) {
+          previewHtml = `<span class="text-rose-500 font-medium">Draft:</span> ${escapeHtml(draft)}`;
+        } else if (lastMsg) {
+          const tick = lastMsg.sender === 'me' ? renderReceiptIcon(lastMsg.status) : '';
+          previewHtml = `<span class="inline-flex items-center gap-1 truncate">${tick}<span class="truncate">${escapeHtml(lastMsg.text)}</span></span>`;
+        }
+
+        return `
+          <div onclick="selectChat('${chat.id}')" class="flex items-center gap-3 px-4 py-3 cursor-pointer transition ${
+            isActive
+              ? 'bg-slate-200/75 dark:bg-[#2a3942]'
+              : 'hover:bg-slate-100 dark:hover:bg-wa-panelDark/70'
+          }">
+            <div class="relative shrink-0">
+              <div class="w-12 h-12 rounded-full ${chat.avatarColor} flex items-center justify-center text-white font-semibold text-sm shadow-xs">
+                ${chat.initials}
+              </div>
+              <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white dark:border-wa-bgDark bg-emerald-500"></span>
+            </div>
+
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-[15px] truncate">${escapeHtml(chat.name)}</span>
+                <span class="text-[11px] shrink-0 ${chat.unread > 0 ? 'text-wa-teal font-semibold' : 'text-slate-400 dark:text-[#8696a0]'}">
+                  ${lastMsg ? formatTime(lastMsg.timestamp) : ''}
+                </span>
+              </div>
+
+              <div class="flex items-center justify-between gap-2 mt-0.5">
+                <div class="text-xs text-slate-500 dark:text-[#8696a0] truncate flex-1">
+                  ${previewHtml}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${queuedCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-500 text-[10px] font-bold">🕒 ${queuedCount}</span>` : ''}
+                  ${chat.unread > 0 ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full bg-wa-teal text-white text-[11px] font-bold flex items-center justify-center">${chat.unread}</span>` : ''}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectChat(chatId) {
+      state.activeChatId = chatId;
+      const chat = getActiveChat();
+      if (chat) chat.unread = 0;
+
+      clearReplyQuote();
+      saveState();
+      syncInputWithDraft();
+      renderActiveChatHeader();
+      renderMessages();
+      renderChatList();
+      updateNavBadges();
+
+      if (window.innerWidth < 1024) {
+        document.getElementById('middlePanelColumn').classList.add('translate-x-full');
+      }
+    }
+
+    // =========================================================================
+    // 8. NEARBY MESH DISCOVERY, LIVE TAB PEERS & BROADCASTS
+    // =========================================================================
+    function renderLiveTabPeers() {
+      const container = document.getElementById('liveBrowserTabsList');
+      const countBadge = document.getElementById('liveTabPeersCount');
+      if (!container) return;
+
+      const peers = Object.values(liveTabNodes);
+      countBadge.textContent = `${peers.length + 1} Active Node${peers.length > 0 ? 's' : ''}`;
+
+      if (peers.length === 0) {
+        container.innerHTML = `<div class="text-[11px] font-mono text-slate-400 pt-1">No other browser tabs detected yet. Open a 2nd tab to test live P2P!</div>`;
+        return;
+      }
+
+      container.innerHTML = peers.map(p => `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-wa-panelDark border border-emerald-500/30">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold truncate">${escapeHtml(p.name)}</div>
+            <div class="text-[10px] font-mono text-wa-teal truncate">${escapeHtml(p.peerId)} • 0-HOP TAB</div>
+          </div>
+          <button onclick="startChatWithPeer('${escapeHtml(p.peerId)}', '${escapeHtml(p.name)}', '${p.avatarColor}', '0-HOP P2P TAB')" class="px-2.5 py-1 rounded-lg bg-wa-teal text-white text-[11px] font-semibold cursor-pointer shrink-0">
+            Chat
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function renderDiscoveredPeers() {
+      const container = document.getElementById('discoveredMeshPeersList');
+      if (!container) return;
+
+      container.innerHTML = state.discoveredPeers.map(peer => `
+        <div class="p-3 rounded-2xl bg-slate-100 dark:bg-wa-panelDark border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-full ${peer.avatarColor} text-white font-bold text-xs flex items-center justify-center shrink-0">
+              ${peer.initials}
+            </div>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold truncate">${escapeHtml(peer.name)}</div>
+              <div class="text-[10px] font-mono text-slate-400 truncate">${peer.peerId}</div>
+              <div class="flex items-center gap-2 mt-0.5 text-[10px]">
+                <span class="text-wa-teal font-semibold">${peer.hops}</span>
+                <span class="text-slate-400">• ${peer.signal}</span>
+              </div>
+            </div>
+          </div>
+          <button onclick="pairDiscoveredPeer('${peer.peerId}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0 ${
+            peer.paired
+              ? 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+              : 'bg-wa-teal hover:bg-wa-tealDark text-white'
+          }">
+            ${peer.paired ? 'Open' : 'Pair'}
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function scanNearbyPeers() {
+      broadcastMeshFrame({ type: 'BEACON_PING' });
+      showToast('Scanning local BLE & Wi-Fi Direct radio channels...', 'emerald');
+      renderDiscoveredPeers();
+      renderLiveTabPeers();
+    }
+
+    function pairDiscoveredPeer(peerId) {
+      const peer = state.discoveredPeers.find(p => p.peerId === peerId);
+      if (!peer) return;
+      peer.paired = true;
+      startChatWithPeer(peer.peerId, peer.name, peer.avatarColor, peer.hops.toUpperCase());
+    }
+
+    function pairByCustomCode() {
+      const raw = document.getElementById('pairCodeInput').value.trim();
+      if (!raw) return;
+      document.getElementById('pairCodeInput').value = '';
+
+      const isNodeFormat = raw.toUpperCase().startsWith('NODE-');
+      const peerId = isNodeFormat ? raw.toUpperCase() : generatePeerId();
+      const name = isNodeFormat ? `Peer (${peerId.slice(0, 9)})` : raw;
+      const color = AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
+
+      startChatWithPeer(peerId, name, color, '0-HOP DIRECT');
+      showToast(`Paired with ${name} (${peerId}) — Zero SIM used!`, 'emerald');
+    }
+
+    function startChatWithPeer(peerId, name, avatarColor, hops) {
+      let existing = state.chats.find(c => c.peerId === peerId);
+      if (!existing) {
+        const initials = name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'NP';
+        existing = {
+          id: 'chat_' + peerId,
+          peerId,
+          name,
+          isGroup: false,
+          hops,
+          signal: '-52 dBm',
+          online: true,
+          avatarColor,
+          initials,
+          unread: 0,
+          replies: [
+            `Handshake complete with ${state.userProfile.peerId}!`,
+            `Receiving your packets over ${hops} with zero internet.`
+          ],
+          messages: []
+        };
+        state.chats.unshift(existing);
+      }
+
+      state.activeChatId = existing.id;
+      saveState();
+      switchNavTab('chats');
+      renderAll();
+    }
+
+    // Status Broadcasts
+    function renderStatusList() {
+      const container = document.getElementById('statusListContainer');
+      if (!container) return;
+
+      container.innerHTML = state.statuses.map(st => `
+        <div onclick="viewStatusItem('${st.id}')" class="p-3.5 rounded-2xl bg-slate-100 dark:bg-wa-panelDark hover:opacity-95 transition cursor-pointer flex items-center gap-3">
+          <div class="w-12 h-12 rounded-full ${st.avatarColor} flex items-center justify-center text-white font-bold text-sm ring-2 ${st.viewed ? 'ring-slate-400/40' : 'ring-wa-teal'} ring-offset-2 ring-offset-white dark:ring-offset-wa-bgDark shrink-0">
+            ${st.initials}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-sm truncate">${escapeHtml(st.author)}</span>
+              <span class="text-[11px] text-slate-400 shrink-0">${st.time}</span>
+            </div>
+            <div class="text-[10px] font-mono text-wa-teal">${escapeHtml(st.peerId || 'LOCAL-NODE')}</div>
+            <p class="text-xs text-slate-500 dark:text-[#8696a0] truncate mt-0.5">${escapeHtml(st.caption)}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function viewStatusItem(id) {
+      const item = state.statuses.find(s => s.id === id);
+      if (!item) return;
+      item.viewed = true;
+      saveState();
+      renderStatusList();
+      openModal(`
+        <div class="space-y-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full ${item.avatarColor} text-white font-bold flex items-center justify-center text-xs">${item.initials}</div>
+            <div>
+              <div class="font-semibold text-sm">${escapeHtml(item.author)}</div>
+              <div class="text-[11px] font-mono text-wa-teal">${escapeHtml(item.peerId || '')} • ${item.time}</div>
+            </div>
+          </div>
+          <div class="p-6 rounded-2xl bg-gradient-to-br from-teal-700 to-emerald-950 text-white text-center font-medium text-base leading-relaxed">
+            "${escapeHtml(item.caption)}"
+          </div>
+          <button onclick="closeModal()" class="w-full py-2 rounded-xl bg-wa-teal text-white text-xs font-semibold cursor-pointer">Close</button>
+        </div>
+      `);
+    }
+
+    function openNewBroadcastModal() {
+      openModal(`
+        <h3 class="text-base font-bold">Broadcast Offline Status</h3>
+        <p class="text-xs text-slate-400">Share a short note with all nearby mesh nodes (no internet required).</p>
+        <textarea id="newBroadcastText" rows="3" placeholder="e.g., Basecamp reached. Battery 88%, mesh relay active..." class="w-full p-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm focus:outline-none focus:ring-1 focus:ring-wa-teal"></textarea>
+        <div class="flex justify-end gap-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer">Cancel</button>
+          <button onclick="submitNewBroadcast()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-wa-teal text-white hover:bg-wa-tealDark cursor-pointer">Broadcast</button>
+        </div>
+      `);
+    }
+
+    function submitNewBroadcast() {
+      const caption = document.getElementById('newBroadcastText').value.trim();
+      if (!caption) return;
+      const initials = state.userProfile.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'ME';
+      state.statuses.unshift({
+        id: 'st_' + Date.now(),
+        author: `${state.userProfile.name} (You)`,
+        peerId: state.userProfile.peerId,
+        avatarColor: state.userProfile.avatarColor,
+        initials,
+        time: 'Just now',
+        caption,
+        viewed: false
+      });
+      saveState();
+      closeModal();
+      renderStatusList();
+      showToast('Broadcasted over local mesh!', 'emerald');
+    }
+
+    // =========================================================================
+    // 9. OUTBOX INSPECTOR, VAULT EXPORT/IMPORT & NAVIGATION
+    // =========================================================================
+    function renderOfflineQueueInspector() {
+      const queued = getQueuedMessages();
+      const badge = document.getElementById('queueHeaderBadge');
+      const list = document.getElementById('queuedMessagesList');
+      if (!badge || !list) return;
+
+      badge.textContent = `${queued.length} Queued`;
+      updateStorageMetrics();
+
+      if (queued.length === 0) {
+        list.innerHTML = `
+          <div class="p-5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-1">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400">Air-Gapped Outbox Empty</div>
+            <p class="text-[11px] text-slate-400">Switch to Air-Gapped mode in the top header to queue packets locally.</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = queued.map(item => `
+        <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-1">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-amber-600 dark:text-amber-400">To: ${escapeHtml(item.chatName)}</span>
+            <span class="text-[10px] font-mono text-slate-400">${formatTime(item.msg.timestamp)}</span>
+          </div>
+          <p class="text-xs truncate">${escapeHtml(item.msg.text)}</p>
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[10px] text-amber-500 font-medium">🕒 Signed & Waiting for Mesh Peer</span>
+            <button onclick="selectChat('${item.chatId}'); switchNavTab('chats');" class="text-[10px] text-wa-teal hover:underline cursor-pointer">Open Thread →</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateStorageMetrics() {
+      const sizeLabel = document.getElementById('storageSizeLabel');
+      const barFill = document.getElementById('storageBarFill');
+      const countLabel = document.getElementById('totalMessagesStoredLabel');
+      if (!sizeLabel) return;
+
+      const raw = localStorage.getItem(STORAGE_KEY) || '';
+      const bytes = new Blob([raw]).size;
+      const kb = (bytes / 1024).toFixed(1);
+      const pct = Math.min(100, Math.max(5, (bytes / (5 * 1024 * 1024)) * 100));
+      const totalMsgs = state.chats.reduce((acc, c) => acc + c.messages.length, 0);
+
+      sizeLabel.textContent = `${kb} KB`;
+      barFill.style.width = `${pct}%`;
+      countLabel.textContent = `${totalMsgs} local packets across ${state.chats.length} peers`;
+    }
+
+    function exportLocalVaultJson() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `chatsapp-vault-${state.userProfile.peerId}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Offline Identity & Chat Vault exported!', 'emerald');
+    }
+
+    function triggerImportIdentityFile() {
+      document.getElementById('importFileInput').click();
+    }
+
+    function handleImportJsonFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported && imported.userProfile && imported.chats) {
+            state = { ...DEFAULT_STATE, ...imported, onboarded: true };
+            saveState();
+            document.getElementById('onboardingOverlay').classList.add('hidden');
+            renderAll();
+            showToast(`Restored Zero-SIM Vault (${state.userProfile.peerId})`, 'emerald');
+          } else {
+            showToast('Invalid ChatsApp Vault JSON file.', 'amber');
+          }
+        } catch (err) {
+          showToast('Could not parse backup file.', 'amber');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function switchNavTab(tabName) {
+      state.activeNavTab = tabName;
+      const views = ['chats', 'mesh', 'status', 'queue', 'settings', 'profile'];
+
+      views.forEach(v => {
+        const panel = document.getElementById(`panelView-${v}`);
+        const btn = document.getElementById(`navBtn-${v}`);
+        if (panel) {
+          panel.classList.toggle('hidden', v !== tabName);
+          if (v === tabName) panel.classList.add('flex');
+        }
+        if (btn && v !== 'profile') {
+          if (v === tabName) {
+            btn.classList.add('bg-wa-teal/15', 'text-wa-teal');
+            btn.classList.remove('text-slate-500', 'dark:text-[#aebac1]');
+          } else {
+            btn.classList.remove('bg-wa-teal/15', 'text-wa-teal');
+            btn.classList.add('text-slate-500', 'dark:text-[#aebac1]');
+          }
+        }
+      });
+
+      const middleCol = document.getElementById('middlePanelColumn');
+      if (window.innerWidth < 1024) {
+        middleCol.classList.remove('translate-x-full');
+      }
+
+      if (tabName === 'queue') renderOfflineQueueInspector();
+      if (tabName === 'mesh') {
+        renderDiscoveredPeers();
+        renderLiveTabPeers();
+      }
+    }
+
+    function toggleMobileSidebar() {
+      document.getElementById('middlePanelColumn').classList.toggle('translate-x-full');
+    }
+
+    function updateNavBadges() {
+      const totalUnread = state.chats.reduce((sum, c) => sum + (c.unread || 0), 0);
+      const unreadBadge = document.getElementById('navUnreadBadge');
+      if (totalUnread > 0) {
+        unreadBadge.textContent = totalUnread;
+        unreadBadge.classList.remove('hidden');
+      } else {
+        unreadBadge.classList.add('hidden');
+      }
+
+      const queuedCount = getQueuedMessages().length;
+      const queueBadge = document.getElementById('navQueueBadge');
+      if (queuedCount > 0) {
+        queueBadge.textContent = queuedCount;
+        queueBadge.classList.remove('hidden');
+      } else {
+        queueBadge.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 10. DRAFTS, EMOJIS, PROFILE & MODALS
+    // =========================================================================
+    function handleDraftInput(val) {
+      if (val.trim()) state.drafts[state.activeChatId] = val;
+      else delete state.drafts[state.activeChatId];
+      updateComposerButton();
+      saveState();
+      renderChatList();
+    }
+
+    function syncInputWithDraft() {
+      const input = document.getElementById('messageInput');
+      input.value = state.drafts[state.activeChatId] || '';
+      updateComposerButton();
+    }
+
+    function updateComposerButton() {
+      const hasText = document.getElementById('messageInput').value.trim().length > 0;
+      document.getElementById('micIcon').classList.toggle('hidden', hasText);
+      document.getElementById('sendIcon').classList.toggle('hidden', !hasText);
+    }
+
+    function toggleInChatSearch() {
+      const bar = document.getElementById('inChatSearchBar');
+      bar.classList.toggle('hidden');
+      if (!bar.classList.contains('hidden')) document.getElementById('inChatSearchInput').focus();
+      else clearInChatSearch();
+    }
+
+    function clearInChatSearch() {
+      document.getElementById('inChatSearchInput').value = '';
+      document.getElementById('inChatSearchBar').classList.add('hidden');
+      renderMessages();
+    }
+
+    function toggleAttachmentMenu() {
+      document.getElementById('emojiPopover').classList.add('hidden');
+      document.getElementById('attachmentPopover').classList.toggle('hidden');
+    }
+
+    function toggleEmojiPicker() {
+      document.getElementById('attachmentPopover').classList.add('hidden');
+      document.getElementById('emojiPopover').classList.toggle('hidden');
+    }
+
+    function populateEmojiGrid() {
+      const emojis = ['📡','🔋','📍','🔥','🚀','✨','👍','❤️','😂','😎','🙌','✅','🕒','⚡','🧭','🏕️','🤝','🎯','💡','🛡️','🎉'];
+      document.getElementById('emojiGrid').innerHTML = emojis.map(em => `
+        <button onclick="insertEmoji('${em}')" class="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer">${em}</button>
+      `).join('');
+    }
+
+    function insertEmoji(emoji) {
+      const input = document.getElementById('messageInput');
+      input.value += emoji;
+      handleDraftInput(input.value);
+      input.focus();
+    }
+
+    function toggleDarkMode() {
+      state.darkMode = !state.darkMode;
+      applyTheme();
+      saveState();
+      updateProfileAndSettingsUI();
+    }
+
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', state.darkMode);
+    }
+
+    function toggleAutoReplies() {
+      state.autoReplies = !state.autoReplies;
+      saveState();
+      updateProfileAndSettingsUI();
+    }
+
+    function toggleReadReceipts() {
+      state.readReceipts = !state.readReceipts;
+      saveState();
+      updateProfileAndSettingsUI();
+    }
+
+    function updateProfileAndSettingsUI() {
+      const setToggle = (btnId, knobId, active) => {
+        const btn = document.getElementById(btnId);
+        const knob = document.getElementById(knobId);
+        if (!btn || !knob) return;
+        btn.className = `w-12 h-6 rounded-full p-1 transition-colors flex items-center cursor-pointer ${active ? 'bg-wa-teal' : 'bg-slate-400/50'}`;
+        knob.className = `w-4 h-4 rounded-full bg-white transform transition-transform ${active ? 'translate-x-6' : 'translate-x-0'}`;
+      };
+
+      setToggle('themeSwitchBtn', 'themeSwitchKnob', state.darkMode);
+      setToggle('autoReplyBtn', 'autoReplyKnob', state.autoReplies);
+      setToggle('readReceiptsBtn', 'readReceiptsKnob', state.readReceipts);
+
+      const initials = state.userProfile.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'ME';
+      document.getElementById('headerMyNodeId').textContent = `${state.userProfile.peerId} • ZERO-SIM`;
+      document.getElementById('profilePassName').textContent = state.userProfile.name;
+      document.getElementById('profilePassPeerId').textContent = state.userProfile.peerId;
+      document.getElementById('profilePassInviteCode').textContent = `PAIR-${state.userProfile.peerId.replace('NODE-', '')}`;
+
+      const passAv = document.getElementById('profilePassAvatar');
+      passAv.className = `w-14 h-14 rounded-2xl ${state.userProfile.avatarColor} flex items-center justify-center text-lg font-bold shadow`;
+      passAv.textContent = initials;
+
+      const railAv = document.getElementById('navBtn-profile');
+      railAv.className = `nav-rail-btn w-10 h-10 rounded-full ${state.userProfile.avatarColor} text-white font-bold text-xs flex items-center justify-center shadow-md hover:ring-2 hover:ring-wa-teal transition cursor-pointer`;
+      railAv.textContent = initials;
+
+      document.getElementById('profileNameInput').value = state.userProfile.name;
+      document.getElementById('profileBioInput').value = state.userProfile.bio;
+    }
+
+    function updateUserProfile() {
+      state.userProfile.name = document.getElementById('profileNameInput').value || 'Mesh Nomad';
+      state.userProfile.bio = document.getElementById('profileBioInput').value || '';
+      saveState();
+      updateProfileAndSettingsUI();
+    }
+
+    function openModal(innerHtml) {
+      document.getElementById('modalCard').innerHTML = innerHtml;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    }
+
+    function openPeerDetailsModal() {
+      const chat = getActiveChat();
+      if (!chat) return;
+      openModal(`
+        <div class="flex flex-col items-center text-center space-y-2">
+          <div class="w-16 h-16 rounded-full ${chat.avatarColor} text-white text-xl font-bold flex items-center justify-center shadow">${chat.initials}</div>
+          <h3 class="text-base font-bold">${escapeHtml(chat.name)}</h3>
+          <p class="text-xs font-mono text-wa-teal">${escapeHtml(chat.peerId)}</p>
+        </div>
+        <div class="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 text-xs space-y-1.5">
+          <div class="flex justify-between"><span class="text-slate-400">Mesh Routing:</span><span class="font-semibold text-emerald-500">${escapeHtml(chat.hops || '0-HOP DIRECT')}</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Radio Signal:</span><span class="font-mono">${escapeHtml(chat.signal || '-52 dBm')}</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">SIM / Phone Number:</span><span class="font-semibold">None Required</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Local Cached Packets:</span><span class="font-semibold">${chat.messages.length}</span></div>
+        </div>
+        <button onclick="closeModal()" class="w-full py-2 rounded-xl bg-wa-teal text-white text-xs font-semibold cursor-pointer">Done</button>
+      `);
+    }
+
+    function triggerMeshWalkieModal() {
+      const chat = getActiveChat();
+      if (state.transportMode === 'airgapped') {
+        showToast('Cannot open Walkie-Talkie radio stream while Air-Gapped.', 'amber');
+        return;
+      }
+      openModal(`
+        <div class="flex flex-col items-center text-center py-4 space-y-3">
+          <div class="relative">
+            <div class="w-20 h-20 rounded-full ${chat.avatarColor} text-white text-2xl font-bold flex items-center justify-center relative z-10">${chat.initials}</div>
+            <div class="absolute inset-0 rounded-full bg-wa-teal animate-radar"></div>
+          </div>
+          <div>
+            <h3 class="text-base font-bold">${escapeHtml(chat.name)}</h3>
+            <p class="text-xs font-mono text-wa-teal mt-0.5">${escapeHtml(chat.peerId)} • Local P2P Audio</p>
+          </div>
+          <button onclick="closeModal()" class="mt-2 px-6 py-2.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold shadow cursor-pointer">
+            End Radio Link
+          </button>
+        </div>
+      `);
+    }
+
+    function clearLocalCachePrompt() {
+      openModal(`
+        <h3 class="text-base font-bold text-rose-500">Wipe Local Device Storage?</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
+          This removes your local Zero-SIM Peer ID, cached threads, and outbox packets and returns to the initial Zero-SIM setup screen.
+        </p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer">Cancel</button>
+          <button onclick="resetDemoState()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-500 text-white hover:bg-rose-600 cursor-pointer">Wipe & Reset</button>
+        </div>
+      `);
+    }
+
+    function resetDemoState() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      state.userProfile.peerId = generatePeerId();
+      saveState();
+      applyTheme();
+      closeModal();
+      openOnboardingModal();
+      renderAll();
+    }
+
+    function showToast(message, tone = 'emerald') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = tone === 'amber'
+        ? 'bg-amber-500 text-slate-950'
+        : 'bg-wa-panelDark text-white border border-wa-teal/40';
+
+      toast.className = `px-4 py-2 rounded-full text-xs font-semibold shadow-lg flex items-center gap-2 transition-all duration-300 transform translate-y-0 opacity-100 ${colors}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function formatTime(ts) {
+      return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = String(str ?? '');
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
